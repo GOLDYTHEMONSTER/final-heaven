@@ -15,13 +15,12 @@ import { formatDay, optionLabel, paymentsClosed } from '@/lib/catalog'
 import { quoteLineAt, useQuote } from '@/lib/useQuote'
 import { arrivalText } from '@/lib/delivery'
 import { GiftPicker } from '@/components/cart/GiftPicker'
+import { PromoCodeField } from '@/components/cart/PromoCodeField'
 
 const formatDate = (d: string) => formatDay(d, { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, total, clearCart, promoCode, setPromoCode, gift, setGift } = useCart()
-  const [promoInput, setPromoInput] = useState(promoCode)
-  useEffect(() => setPromoInput(promoCode), [promoCode])
   // Prices, discount, availability and the free gift come from the server: exactly what checkout will charge.
   const { quote, loading, error: quoteError } = useQuote(items, promoCode, undefined, gift)
   const subtotal = quote ? Number(quote.subtotal) : total
@@ -203,31 +202,7 @@ export default function CartPage() {
                 <h2 className="text-2xl font-bold text-final-off-white mb-6">Order Summary</h2>
 
                 {/* Promo Code: checked and applied by the server */}
-                <form className="mb-6" onSubmit={(e) => { e.preventDefault(); setPromoCode(promoInput) }}>
-                  <div className="flex space-x-2">
-                    <input
-                      type="text"
-                      placeholder="Promo code"
-                      aria-label="Promo code"
-                      value={promoInput}
-                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                      maxLength={30}
-                      autoCapitalize="characters"
-                      className="min-w-0 flex-1 px-4 py-3 bg-final-gray border border-final-light-gray/30 rounded-lg text-final-off-white placeholder-final-off-white/50 focus:outline-none focus:border-final-accent transition-colors"
-                    />
-                    {promoCode ? (
-                      <button type="button" onClick={() => setPromoCode('')} className="px-4 py-3 border border-final-light-gray/30 text-final-off-white rounded-lg font-semibold">
-                        Remove
-                      </button>
-                    ) : (
-                      <button type="submit" disabled={!promoInput.trim()} className="px-4 py-3 bg-final-accent text-final-black rounded-lg font-semibold transition-all duration-300 disabled:opacity-50">
-                        Apply
-                      </button>
-                    )}
-                  </div>
-                  {promoCode && quote?.promo && <p className="mt-2 text-sm text-green-400">{quote.promo.code} applied{quote.promo.description ? ` · ${quote.promo.description}` : ''}</p>}
-                  {promoCode && quote?.promoError && <p className="mt-2 text-sm text-red-400" role="alert">{quote.promoError}</p>}
-                </form>
+                <PromoCodeField className="mb-6" promoCode={promoCode} setPromoCode={setPromoCode} quote={quote} />
 
                 {/* Summary Details */}
                 <div className="space-y-4 mb-6">

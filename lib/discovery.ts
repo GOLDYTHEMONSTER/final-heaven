@@ -79,6 +79,8 @@ const DIVERSITY_WINDOW = 3
 export const FRESH_DAYS = 7
 /** How many just-in products lead the first page of the feed. */
 export const FRESH_SLOTS = 4
+/** How many products ticked Trending in /studio lead the first page, ahead of the just-in ones (owner, 16 Nov: what we advertise). */
+export const PROMOTED_SLOTS = 2
 
 /** A stable 0..1 value for a seed and an id (FNV-1a, then scaled). */
 export function jitter(seed: number, id: string) {
@@ -130,9 +132,11 @@ export type RankOptions = {
   limit?: number
   now?: number
   /**
-   * Lead with up to FRESH_SLOTS products added in the last FRESH_DAYS that can
-   * be bought: newest first, or by fit when the shopper has interests. Only on
-   * a first page (nothing excluded), so later pages are ranked as usual.
+   * Lead with up to PROMOTED_SLOTS products ticked Trending, then up to
+   * FRESH_SLOTS added in the last FRESH_DAYS; both only if they can be bought,
+   * ordered by fit when the shopper has interests (just-in otherwise newest
+   * first). Only on a first page (nothing excluded), so later pages are
+   * ranked as usual.
    */
   freshFirst?: boolean
 }
@@ -156,18 +160,24 @@ export function rankProducts(products: Product[], profile: FeedProfile, opts: Ra
 
   if (opts.freshFirst && exclude.size === 0) {
     const added = (p: Product) => Date.parse(p.createdAt ?? '') || 0
-    const state = (p: Product) => p.purchase?.state
-    const fresh = pool
-      .filter(({ p }) => now - added(p) < FRESH_DAYS * 86_400_000 && (state(p) === 'available' || state(p) === 'preorder'))
-      .sort(hasInterests(profile) ? (a, b) => b.s - a.s : (a, b) => added(b.p) - added(a.p))
-      .slice(0, Math.min(FRESH_SLOTS, limit))
-    const ids = new Set(fresh.map(({ p }) => p.id))
-    pool = pool.filter(({ p }) => !ids.has(p.id))
-    for (const { p } of fresh) {
-      out.push(p)
-      recent.push(p.category)
-      if (recent.length > DIVERSITY_WINDOW) recent.shift()
+    const buyable = (p: Product) => p.purchase?.state === 'available' || p.purchase?.state === 'preorder'
+    const lead = (picked: typeof pool) => {
+      const ids = new Set(picked.map(({ p }) => p.id))
+      pool = pool.filter(({ p }) => !ids.has(p.id))
+      for (const { p } of picked) {
+        out.push(p)
+        recent.push(p.category)
+        if (recent.length > DIVERSITY_WINDOW) recent.shift()
+      }
     }
+    lead(pool
+      .filter(({ p }) => p.isTrending && buyable(p))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, Math.min(PROMOTED_SLOTS, limit)))
+    lead(pool
+      .filter(({ p }) => now - added(p) < FRESH_DAYS * 86_400_000 && buyable(p))
+      .sort(hasInterests(profile) ? (a, b) => b.s - a.s : (a, b) => added(b.p) - added(a.p))
+      .slice(0, Math.max(0, Math.min(FRESH_SLOTS, limit - out.length))))
   }
 
   while (out.length < limit) {

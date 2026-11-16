@@ -15,6 +15,7 @@ import { PENDING_CHECKOUT_KEY, quoteLineAt, useQuote } from '@/lib/useQuote'
 import type { DeliveryOption } from '@/lib/delivery'
 import { storedAttribution } from '@/lib/attribution-client'
 import { DeliveryChoice } from '@/components/cart/DeliveryChoice'
+import { PromoCodeField } from '@/components/cart/PromoCodeField'
 import { forgetCheckoutDetails, loadCheckoutDetails, saveCheckoutDetails } from '@/lib/checkout-details'
 import { NIGERIAN_STATES, nigerianState } from '@/lib/nigeria'
 import { CHECKOUT_FIELDS, validateCheckout, type CheckoutErrors } from '@/lib/checkout-validate'
@@ -360,6 +361,7 @@ export default function CheckoutPage() {
                     <span>{quote?.gift?.issue ?? 'Some items in your cart can’t be bought right now.'} <Link href="/cart" className="underline underline-offset-2">Review your cart</Link></span>
                   </p>
                 )}
+                {/* A code that doesn't apply holds payment, so the way out sits by the Pay button too. */}
                 {promoCode && quote?.promoError && (
                   <p className="mt-5 text-sm text-red-400" role="alert">
                     {quote.promoError}{' '}
@@ -408,6 +410,8 @@ export default function CheckoutPage() {
                     </p>
                   )}
                 </div>
+                {/* Buy now comes straight here, past the cart, so the code can be entered here too. */}
+                <PromoCodeField className="mt-6" promoCode={promoCode} setPromoCode={setPromoCode} quote={quote} />
                 <div className="border-t border-final-light-gray/30 mt-6 pt-6">
                   <div className="flex justify-between text-final-off-white/70 mb-2">
                     <span>Subtotal</span>
