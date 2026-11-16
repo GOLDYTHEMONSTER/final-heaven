@@ -79,8 +79,8 @@ const DIVERSITY_WINDOW = 3
 export const FRESH_DAYS = 7
 /** How many just-in products lead the first page of the feed. */
 export const FRESH_SLOTS = 4
-/** How many products ticked Trending in /studio lead the first page, ahead of the just-in ones (owner, 16 Nov: what we advertise). */
-export const PROMOTED_SLOTS = 2
+/** How many products ticked Trending in /studio lead the first page, ahead of the just-in ones (owner, 16 Nov: what we advertise; 3 for the console and two watches). */
+export const PROMOTED_SLOTS = 3
 
 /** A stable 0..1 value for a seed and an id (FNV-1a, then scaled). */
 export function jitter(seed: number, id: string) {

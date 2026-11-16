@@ -107,18 +107,19 @@ describe('trending products lead', () => {
     p('trend-gone', 'Hoodies', { createdAt: at(20), isTrending: true, purchase: { state: 'sold_out' } }),
     p('t1', 'Pants', { createdAt: at(50), isTrending: true }),
     p('t2', 'Jackets', { createdAt: at(50), isTrending: true }),
+    p('t3', 'Shoes', { createdAt: at(50), isTrending: true }),
   ]
 
   it('opens the first page with trending products, ahead of what was just added', () => {
-    const one = shop.filter((x) => x.id !== 't1' && x.id !== 't2')
+    const one = shop.filter((x) => !['t1', 't2', 't3'].includes(x.id))
     const ids = rankProducts(one, EMPTY_PROFILE, { seed: 4, now: NOW, freshFirst: true, limit: 4 }).map((x) => x.id)
     expect(ids.slice(0, 3)).toEqual(['ad-console', 'chain', 'new-tee'])
   })
 
-  it('leads with at most two, never one that can’t be bought, and not on later pages', () => {
-    const ids = rankProducts(shop, EMPTY_PROFILE, { seed: 4, now: NOW, freshFirst: true, limit: 3 }).map((x) => x.id)
-    expect(ids.slice(0, 2).every((id) => ['ad-console', 't1', 't2'].includes(id))).toBe(true)
-    expect(ids[2]).toBe('chain')
+  it('leads with at most three, never one that can’t be bought, and not on later pages', () => {
+    const ids = rankProducts(shop, EMPTY_PROFILE, { seed: 4, now: NOW, freshFirst: true, limit: 4 }).map((x) => x.id)
+    expect(ids.slice(0, 3).every((id) => ['ad-console', 't1', 't2', 't3'].includes(id))).toBe(true)
+    expect(ids[3]).toBe('chain')
     expect(ids).not.toContain('trend-gone')
     const later = rankProducts(shop, EMPTY_PROFILE, { seed: 4, now: NOW, freshFirst: true, exclude: ['x'] }).map((x) => x.id)
     expect(later.at(-1)).toBe('trend-gone')
