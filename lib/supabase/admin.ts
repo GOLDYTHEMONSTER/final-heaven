@@ -14,5 +14,9 @@ export function createSupabaseServiceClient() {
   if (!key) throw new Error('Missing SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)')
   return createClient(supabaseUrl(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    // Never from Next's data cache. Pages marked force-dynamic still had these
+    // reads cached for a year: a published event stayed "not found", and the
+    // ticket and door pages could show a stale check-in (30 Nov 2026).
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
   })
 }
