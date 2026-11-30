@@ -89,7 +89,6 @@ export default async function EventPage({ params }: { params: { slug: string } }
 
   if (extras.design === 'for-cool-kids') {
     const start = new Date(event.starts_at)
-    const capacity = tiers.length ? tiers.reduce((s, t) => s + t.capacity, 0) : null
     return (
       <Layout>
         {jsonLdScript}
@@ -101,7 +100,6 @@ export default async function EventPage({ params }: { params: { slug: string } }
           place={event.venue || event.address}
           address={event.venue ? event.address : ''}
           description={event.description}
-          capacity={capacity}
           price={prices.length ? priceLabel(fromMinor(Math.min(...prices), event.currency), event.currency) : null}
           subscriberPrice={offer && prices.length ? priceLabel(offer.price, event.currency) : null}
           subscriberTickets={offer?.tickets ?? 0}

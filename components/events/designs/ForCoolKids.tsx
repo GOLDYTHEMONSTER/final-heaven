@@ -101,8 +101,6 @@ export type ForCoolKidsProps = {
   place: string
   address: string
   description: string
-  /** Seats across all tiers, or null when there are no tiers yet. */
-  capacity: number | null
   price: string | null
   subscriberPrice: string | null
   subscriberTickets: number
@@ -114,7 +112,7 @@ export type ForCoolKidsProps = {
 }
 
 export function ForCoolKids(p: ForCoolKidsProps) {
-  const ticker = ['For cool kids', 'Kaduna', '28.12', p.capacity ? `${p.capacity} only` : null, p.price ? `${p.price} entry` : null, p.subscriberPrice ? `${p.subscriberPrice} subs` : null]
+  const ticker = ['For cool kids', 'Kaduna', '28.12', p.price ? `${p.price} entry` : null, p.subscriberPrice ? `${p.subscriberPrice} subs` : null]
     .filter(Boolean) as string[]
   const run = (key: string) => ticker.flatMap((t, i) => [<span key={`${key}${i}`}>{t}</span>, <span key={`${key}s${i}`} className={css.tickerStar}>✱</span>])
 
@@ -139,7 +137,6 @@ export function ForCoolKids(p: ForCoolKidsProps) {
             <div><dt>Date</dt><dd>{p.day}</dd></div>
             <div><dt>Time</dt><dd>{p.time}{p.until ? ` – ${p.until}` : ''}</dd></div>
             <div><dt>Where</dt><dd>{p.place}</dd></div>
-            {p.capacity !== null && <div><dt>Capacity</dt><dd>{p.capacity} people</dd></div>}
             {p.price && <div><dt>Entry</dt><dd>{p.price}</dd></div>}
             {p.subscriberPrice && (
               <div className={css.pinkRow}><dt>Subscribers</dt><dd>{p.subscriberPrice}{p.subscriberTickets > 1 ? ` · up to ${p.subscriberTickets}` : ''}</dd></div>
