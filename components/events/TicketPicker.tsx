@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FiMinus, FiPlus } from 'react-icons/fi'
 import { formatCurrency } from '@/lib/utils/format'
 import { priceLabel, type TicketQuoteJson } from '@/lib/events'
+import { NEWSLETTER_CONSENT } from '@/lib/consent'
 import { SquishyCard, type SquishyShape, type SquishyTone } from '@/components/ui/SquishyCard'
 
 /** Where the event page leaves the buyer's email for /events/complete, which shows the tickets only to them. */
@@ -19,8 +20,14 @@ const bar = 'flex h-12 w-full items-center rounded-[4px] bg-white font-mono font
 /**
  * Choosing tickets and paying. Every price shown comes from the server's quote
  * (/api/events/<slug>/quote); the browser's numbers are never sent as prices.
+ * On an event with a subscriber price (lib/events/extras) there's no code box:
+ * the email decides, and someone not on the list can join from here.
  */
-export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string; tiers: Tier[]; maxPerOrder: number; terms: string }) {
+export function TicketPicker({ slug, tiers, maxPerOrder, terms, subscriber = null }: {
+  slug: string; tiers: Tier[]; maxPerOrder: number; terms: string
+  /** The event's subscriber price, whole naira, and on how many tickets. */
+  subscriber?: { price: number; tickets: number } | null
+}) {
   const [qty, setQty] = useState<Record<string, number>>({})
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -31,14 +38,20 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
   const [quote, setQuote] = useState<TicketQuoteJson | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [joinConsent, setJoinConsent] = useState(false)
+  const [joining, setJoining] = useState(false)
+  const [joinError, setJoinError] = useState('')
+  const [requote, setRequote] = useState(0)
   const seq = useRef(0)
 
   const count = Object.values(qty).reduce((s, n) => s + n, 0)
   const items = useMemo(() => Object.entries(qty).filter(([, n]) => n > 0).map(([id, quantity]) => ({ id, quantity })), [qty])
-  const codeToCheck = code.trim()
-  const emailToCheck = codeToCheck && email.includes('@') ? email.trim() : ''
+  const codeToCheck = subscriber ? '' : code.trim()
+  const emailLooksOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  // The email matters to the price with a code, or on an event with a subscriber price.
+  const emailToCheck = (codeToCheck || subscriber) && emailLooksOk ? email.trim() : ''
 
-  // Re-quote when the tickets, the code or (with a code) the email change.
+  // Re-quote when the tickets, the code or (when it matters) the email change, or after joining the list.
   useEffect(() => {
     if (!items.length) return setQuote(null)
     const mine = ++seq.current
@@ -57,7 +70,26 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
       }
     }, 300)
     return () => clearTimeout(t)
-  }, [slug, items, codeToCheck, emailToCheck])
+  }, [slug, items, codeToCheck, emailToCheck, requote])
+
+  /** Joins the store's list (the footer sign-up, with its consent wording), then prices again at the subscriber price. */
+  async function join() {
+    if (!joinConsent || joining) return
+    setJoining(true)
+    setJoinError('')
+    try {
+      const res = await fetch('/api/newsletter', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), consent: true, source: 'footer' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) setRequote((n) => n + 1)
+      else setJoinError(data.error || 'We couldn’t add you to the list. Try again.')
+    } catch {
+      setJoinError('We couldn’t reach the shop. Check your connection.')
+    }
+    setJoining(false)
+  }
 
   const change = (tier: Tier, by: number) => {
     setError('')
@@ -125,6 +157,11 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
       <p className="mt-6 text-center font-mono text-xs uppercase tracking-[0.18em] text-final-muted">
         Up to {maxPerOrder} per order · each ticket gets its own QR code
       </p>
+      {subscriber && (
+        <p className="mt-2 text-center font-mono text-xs uppercase tracking-[0.18em] text-final-ember">
+          Subscribers pay {priceLabel(subscriber.price)} on up to {subscriber.tickets === 1 ? '1 ticket' : `${subscriber.tickets} tickets`}
+        </p>
+      )}
 
       {count > 0 && (
         <div className="mx-auto mt-12 grid max-w-4xl gap-8 rounded-[6px] border border-final-off-white/10 bg-final-gray p-6 md:grid-cols-2">
@@ -135,11 +172,15 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
             </label>
             <label className="block text-sm text-final-muted">Email (we send your tickets here)
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} autoComplete="email" className={`${field} mt-1`} />
+              {subscriber && <span className="mt-1 block text-xs">On the Final Heaven list? Use the email you signed up with.</span>}
             </label>
             <label className="block text-sm text-final-muted">Phone number
               <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} autoComplete="tel" inputMode="tel" placeholder="0803 123 4567" className={`${field} mt-1`} />
             </label>
-            {hasCode ? (
+            {subscriber ? (
+              <SubscriberNote quote={quote} subscriber={subscriber} emailReady={Boolean(emailToCheck)}
+                consent={joinConsent} onConsent={setJoinConsent} onJoin={join} joining={joining} error={joinError} />
+            ) : hasCode ? (
               <label className="block text-sm text-final-muted">Waitlist code
                 <input autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={30} placeholder="FH…" className={`${field} mt-1 font-mono uppercase`} />
               </label>
@@ -158,7 +199,9 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
                 ))}
                 {quote.discount && (
                   <div className="flex justify-between gap-3 text-final-ember">
-                    <dt>Waitlist {quote.discount.percent}% off {quote.discount.tickets === 1 ? '1 ticket' : `${quote.discount.tickets} tickets`}</dt>
+                    <dt>{quote.discount.kind === 'subscriber'
+                      ? `Subscriber price on ${quote.discount.tickets === 1 ? '1 ticket' : `${quote.discount.tickets} tickets`}`
+                      : `Waitlist ${quote.discount.percent}% off ${quote.discount.tickets === 1 ? '1 ticket' : `${quote.discount.tickets} tickets`}`}</dt>
                     <dd className="tabular-nums">−{formatCurrency(quote.discount.amount)}</dd>
                   </div>
                 )}
@@ -180,5 +223,35 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms }: { slug: string
         </div>
       )}
     </form>
+  )
+}
+
+/** Under the email on an event with a subscriber price: whether this email gets it, and joining the list if it doesn't. */
+function SubscriberNote({ quote, subscriber, emailReady, consent, onConsent, onJoin, joining, error }: {
+  quote: TicketQuoteJson | null; subscriber: { price: number; tickets: number }; emailReady: boolean
+  consent: boolean; onConsent: (v: boolean) => void; onJoin: () => void; joining: boolean; error: string
+}) {
+  const status = emailReady ? quote?.subscriber?.status : null
+  const price = priceLabel(subscriber.price)
+  if (status === 'subscribed') {
+    return <p className="text-sm text-final-ember">You’re on the list: {price} a ticket on up to {subscriber.tickets === 1 ? '1 ticket' : `${subscriber.tickets} tickets`}.</p>
+  }
+  if (status === 'used') {
+    return <p className="text-sm text-final-muted">You’ve already had the subscriber price for this event, so these are at the full price.</p>
+  }
+  if (status !== 'not_subscribed') return null
+  return (
+    <div className="rounded-[4px] border border-final-ember/50 p-3 text-sm">
+      <p className="text-final-off-white">Not on the Final Heaven list yet? Join and pay {price} a ticket.</p>
+      <label className="mt-2 flex items-start gap-2 text-final-off-white/80">
+        <input type="checkbox" checked={consent} onChange={(e) => onConsent(e.target.checked)} className="mt-1" />
+        <span>{NEWSLETTER_CONSENT}</span>
+      </label>
+      <button type="button" onClick={onJoin} disabled={!consent || joining}
+        className="mt-3 w-full rounded-[4px] border border-final-off-white/30 px-3 py-2 font-mono text-xs uppercase tracking-[0.15em] hover:bg-final-off-white hover:text-final-black disabled:cursor-not-allowed disabled:opacity-40">
+        {joining ? 'Joining…' : `Join and pay ${price}`}
+      </button>
+      {error && <p className="mt-2 text-final-ember" role="alert">{error}</p>}
+    </div>
   )
 }

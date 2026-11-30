@@ -3,6 +3,7 @@
 //   salesState(event, now)        whether an event's tickets are on sale, and if not why
 //   quoteTickets(...)             the server's price for a ticket order, problems per line
 //   ticketDiscount(...)           what a waitlist member's early access code takes off tickets
+//   subscriberDiscount(...)       what a subscriber price takes off (events with one, lib/events/extras)
 //   showCode / readRef            door codes as people read and type them
 //
 // Guarantees (tests/unit/events.test.ts):
@@ -14,6 +15,9 @@
 //    early access code does, for their own email, once, on at most
 //    TICKETS.discountedPerOrder tickets (the dearest ones), and never below
 //    the smallest online charge. Using it on tickets doesn't use up its shop discount.
+//  - an event with a subscriber price (lib/events/extras) takes no codes: an
+//    email on the store's list pays that price, on at most that many tickets
+//    (the dearest), once per email per event.
 import { formatMinor, fromMinor, toMinor } from '@/lib/money'
 
 export const TICKETS = {
@@ -112,7 +116,20 @@ export type CodeContext = {
   needsEmail?: boolean
 }
 
-export type Discount = { promoCodeId: string; code: string; percent: number; minor: number; tickets: number }
+export type Discount =
+  | { kind: 'code'; promoCodeId: string; code: string; percent: number; minor: number; tickets: number }
+  | { kind: 'subscriber'; promoCodeId: null; code: null; percent: null; minor: number; tickets: number }
+
+/**
+ * Where the buyer stands on an event with a subscriber price (whole naira, in
+ * minor units here): their email is on the list, isn't, has already had the
+ * price on a paid order for this event, or hasn't been typed yet.
+ */
+export type SubscriberContext = {
+  priceMinor: number
+  tickets: number
+  status: 'subscribed' | 'not_subscribed' | 'used' | 'no_email'
+}
 
 /** What a code takes off these tickets (unit prices in minor units, one per ticket), or why it doesn't apply. */
 export function ticketDiscount(ctx: CodeContext | null, unitPricesMinor: number[], subtotalMinor: number): Discount | { error: string } {
@@ -126,7 +143,15 @@ export function ticketDiscount(ctx: CodeContext | null, unitPricesMinor: number[
   const raw = Math.floor((dearest.reduce((s, p) => s + p, 0) * ctx.percent) / 100)
   const minor = Math.max(0, Math.min(raw, subtotalMinor - TICKETS.minChargeMinor))
   if (minor === 0) return { error: 'That code doesn’t apply to this order.' }
-  return { promoCodeId: ctx.promoCodeId, code: ctx.code, percent: ctx.percent, minor, tickets: dearest.length }
+  return { kind: 'code', promoCodeId: ctx.promoCodeId, code: ctx.code, percent: ctx.percent, minor, tickets: dearest.length }
+}
+
+/** What a subscriber price takes off these tickets (unit prices in minor units, one per ticket), or null when nothing. */
+export function subscriberDiscount(sub: Pick<SubscriberContext, 'priceMinor' | 'tickets'>, unitPricesMinor: number[], subtotalMinor: number): Discount | null {
+  const dearest = [...unitPricesMinor].sort((a, b) => b - a).slice(0, sub.tickets).filter((p) => p > sub.priceMinor)
+  const raw = dearest.reduce((s, p) => s + (p - sub.priceMinor), 0)
+  const minor = Math.max(0, Math.min(raw, subtotalMinor - TICKETS.minChargeMinor))
+  return minor > 0 ? { kind: 'subscriber', promoCodeId: null, code: null, percent: null, minor, tickets: dearest.length } : null
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +176,8 @@ export type TicketQuote = {
   subtotalMinor: number
   discount: Discount | null
   codeError: string | null
+  /** The event's subscriber price and where this buyer stands, or null when it has none. */
+  subscriber: SubscriberContext | null
   totalMinor: number
   /** Why the order can't be bought as it stands, or null. */
   issue: string | null
@@ -167,7 +194,7 @@ export function quoteTickets(
   tiers: TierRow[],
   free: Record<string, number>,
   wanted: TicketLine[],
-  { code = null, codeContext = null, now = new Date(), storePaused = false }: { code?: string | null; codeContext?: CodeContext | null; now?: Date; storePaused?: boolean } = {},
+  { code = null, codeContext = null, subscriber = null, now = new Date(), storePaused = false }: { code?: string | null; codeContext?: CodeContext | null; subscriber?: SubscriberContext | null; now?: Date; storePaused?: boolean } = {},
 ): TicketQuote {
   const currency = event.currency
   const merged = new Map<string, number>()
@@ -195,8 +222,13 @@ export function quoteTickets(
 
   let discount: Discount | null = null
   let codeError: string | null = null
-  if (code) {
-    const r = ticketDiscount(codeContext, lines.flatMap((l) => Array(l.quantity).fill(l.unitMinor)), subtotalMinor)
+  const units = lines.flatMap((l) => Array(l.quantity).fill(l.unitMinor) as number[])
+  if (subscriber) {
+    // A subscriber price replaces codes on its event.
+    if (code) codeError = `Codes don’t apply to this event. Subscribers pay ${priceLabel(fromMinor(subscriber.priceMinor, currency), currency)} a ticket with the email they signed up with.`
+    else if (subscriber.status === 'subscribed') discount = subscriberDiscount(subscriber, units, subtotalMinor)
+  } else if (code) {
+    const r = ticketDiscount(codeContext, units, subtotalMinor)
     if ('error' in r) codeError = r.error
     else discount = r
   }
@@ -208,7 +240,7 @@ export function quoteTickets(
     ?? lines.find((l) => l.issue)?.issue
     ?? codeError
     ?? (totalMinor < TICKETS.minChargeMinor ? `The smallest order we can take online is ${formatMinor(TICKETS.minChargeMinor, currency)}.` : null)
-  return { currency, lines, count, subtotalMinor, discount, codeError, totalMinor, issue, ok: issue === null }
+  return { currency, lines, count, subtotalMinor, discount, codeError, subscriber, totalMinor, issue, ok: issue === null }
 }
 
 /** A ticket price for display: ₦15,000, with kobo only when there are any. */
@@ -225,8 +257,9 @@ export function ticketQuoteJson(q: TicketQuote) {
     lines: q.lines.map((l) => ({ id: l.tierId, name: l.name, quantity: l.quantity, unitPrice: m(l.unitMinor), lineTotal: m(l.lineMinor), issue: l.issue })),
     count: q.count,
     subtotal: m(q.subtotalMinor),
-    discount: q.discount && { code: q.discount.code, percent: q.discount.percent, amount: m(q.discount.minor), tickets: q.discount.tickets },
+    discount: q.discount && { kind: q.discount.kind, code: q.discount.code, percent: q.discount.percent, amount: m(q.discount.minor), tickets: q.discount.tickets },
     codeError: q.codeError,
+    subscriber: q.subscriber && { price: m(q.subscriber.priceMinor), tickets: q.subscriber.tickets, status: q.subscriber.status },
     total: m(q.totalMinor),
     issue: q.issue,
     ok: q.ok,

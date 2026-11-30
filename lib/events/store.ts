@@ -11,7 +11,8 @@ import { startPayment } from '@/lib/payments/service'
 import { fromMinor, toMinor } from '@/lib/money'
 import { earlyEndsAt, earlyPercent } from '@/lib/early-access'
 import { inviteCredits } from '@/lib/early-access-store'
-import { quoteTickets, salesState, type CodeContext, type EventRow, type SalesState, type TicketLine, type TicketQuote, type TierRow } from './index'
+import { quoteTickets, salesState, type CodeContext, type EventRow, type SalesState, type SubscriberContext, type TicketLine, type TicketQuote, type TierRow } from './index'
+import { subscriberOffer } from './extras'
 
 export const EVENT_COLUMNS =
   'id, tenant_id, store_id, slug, title, description, venue, address, image_url, starts_at, ends_at, sales_open_at, sales_close_at, sales_paused, max_per_order, terms, status, currency'
@@ -159,12 +160,44 @@ const readCode = (value: unknown) => {
   return code
 }
 
+/**
+ * Where a buyer stands on an event with a subscriber price (lib/events/extras):
+ * their email is on the store's list and not unsubscribed, and they haven't had
+ * the price on a paid, uncancelled order for this event yet. Null for events
+ * without one.
+ */
+export async function subscriberContext(db: SupabaseClient, ev: Pick<PublicEvent, 'store' | 'event'>, buyerEmail: string | null): Promise<SubscriberContext | null> {
+  const offer = subscriberOffer(ev.event.slug)
+  if (!offer) return null
+  const base = { priceMinor: toMinor(offer.price, ev.event.currency), tickets: offer.tickets }
+  if (!buyerEmail) return { ...base, status: 'no_email' }
+  // Sign-ups and ticket orders both store the email trimmed and in lower case (lib/api email).
+  const [sub, used] = await Promise.all([
+    db.from('newsletter_subscribers').select('id').eq('tenant_id', ev.store.tenantId).eq('email', buyerEmail).is('unsubscribed_at', null).maybeSingle(),
+    db.from('ticket_orders').select('id', { head: true, count: 'exact' })
+      .eq('event_id', ev.event.id).eq('email', buyerEmail).eq('payment_status', 'paid').eq('status', 'confirmed')
+      .is('promo_code_id', null).gt('discount', 0),
+  ])
+  if (sub.error) throw sub.error
+  if (used.error) throw used.error
+  if (!sub.data) return { ...base, status: 'not_subscribed' }
+  return { ...base, status: (used.count ?? 0) > 0 ? 'used' : 'subscribed' }
+}
+
+/** The buyer's email as typed, if it's a usable one, in the form it's stored. */
+function maybeEmail(value: unknown): string | null {
+  try { return readEmail(value) } catch { return null }
+}
+
 /** The server's quote for a ticket order on an event's page. */
 export async function quoteForEvent(ev: PublicEvent, body: Record<string, unknown>, db: SupabaseClient = createSupabaseServiceClient()): Promise<TicketQuote> {
   const code = readCode(body.code)
-  const buyer = typeof body.email === 'string' && body.email.includes('@') ? body.email.trim() : null
-  const ctx = code ? await codeContext(db, ev.store.tenantId, code, buyer, ev.paymentsOpenOn) : null
-  return quoteTickets(ev.event, ev.tiers, ev.free, readLines(body.items), { code, codeContext: ctx, storePaused: ev.storePaused })
+  const buyer = maybeEmail(body.email)
+  const [ctx, subscriber] = await Promise.all([
+    code && !subscriberOffer(ev.event.slug) ? codeContext(db, ev.store.tenantId, code, buyer, ev.paymentsOpenOn) : null,
+    subscriberContext(db, ev, buyer),
+  ])
+  return quoteTickets(ev.event, ev.tiers, ev.free, readLines(body.items), { code, codeContext: ctx, subscriber, storePaused: ev.storePaused })
 }
 
 export type BeginResult =

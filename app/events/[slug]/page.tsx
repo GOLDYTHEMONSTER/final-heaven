@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation'
 import { FiCalendar, FiMapPin } from 'react-icons/fi'
 import { Layout } from '@/components/layout/Layout'
 import { TicketPicker } from '@/components/events/TicketPicker'
+import { ForCoolKids } from '@/components/events/designs/ForCoolKids'
 import { LAUNCH_BACKDROP, LAUNCH_SCENES } from '@/components/events/scenes'
 import { PerspectiveTunnelHero } from '@/components/ui/PerspectiveTunnelHero'
 import { DEFAULT_TICKET_TERMS, closedMessage, eventWhen, priceLabel, salesState } from '@/lib/events'
 import { loadPublicEvent } from '@/lib/events/store'
+import { eventExtras, subscriberOffer } from '@/lib/events/extras'
 import { fromMinor, toMinor } from '@/lib/money'
 
 // Seats change by the minute: always rendered fresh.
@@ -16,11 +18,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const ev = await loadPublicEvent(params.slug).catch(() => null)
   if (!ev) return { title: 'Event not found' }
   const description = ev.event.description.slice(0, 160) || `${eventWhen(ev.event.starts_at, ev.store.timeZone)}${ev.event.venue ? ` · ${ev.event.venue}` : ''}`
+  const image = ev.event.image_url ?? eventExtras(ev.event.slug).image
   return {
     title: ev.event.title,
     description,
     alternates: { canonical: `/events/${ev.event.slug}` },
-    openGraph: { title: ev.event.title, description, images: ev.event.image_url ? [ev.event.image_url] : undefined },
+    openGraph: { title: ev.event.title, description, images: image ? [image] : undefined },
   }
 }
 
@@ -28,6 +31,9 @@ export default async function EventPage({ params }: { params: { slug: string } }
   const ev = await loadPublicEvent(params.slug)
   if (!ev) notFound()
   const { event, tiers, free, store } = ev
+  const extras = eventExtras(event.slug)
+  const offer = subscriberOffer(event.slug)
+  const image = event.image_url ?? extras.image ?? null
   const sales = salesState(event, new Date(), ev.storePaused)
   const site = process.env.SITE_URL || 'https://www.finalheaven.shop'
   const prices = tiers.map((t) => toMinor(t.price, event.currency))
@@ -50,7 +56,7 @@ export default async function EventPage({ params }: { params: { slug: string } }
     eventStatus: event.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     ...(event.description ? { description: event.description.slice(0, 500) } : {}),
-    image: [event.image_url ?? `${site}${LAUNCH_BACKDROP}`],
+    image: [image ? (image.startsWith('/') ? `${site}${image}` : image) : `${site}${LAUNCH_BACKDROP}`],
     ...(event.venue || event.address ? { location: { '@type': 'Place', name: event.venue || event.address, address: event.address || event.venue } } : {}),
     organizer: { '@type': 'Organization', name: 'Final Heaven', url: site },
     ...(prices.length ? {
@@ -65,12 +71,56 @@ export default async function EventPage({ params }: { params: { slug: string } }
     } : {}),
   }
 
+  const jsonLdScript = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+  const tickets = sales.open && tiers.length > 0 ? (
+    <TicketPicker
+      slug={event.slug}
+      maxPerOrder={event.max_per_order}
+      tiers={tiers.map((t) => ({ id: t.id, name: t.name, description: t.description, price: fromMinor(toMinor(t.price, event.currency), event.currency), free: free[t.id] ?? 0 }))}
+      terms={event.terms || DEFAULT_TICKET_TERMS}
+      subscriber={offer}
+    />
+  ) : (
+    <p className="text-center text-final-muted">
+      {closedMessage(sales) ?? 'Tickets aren’t on sale yet.'}
+      {!sales.open && sales.reason === 'not_yet' && sales.opensAt ? ` They go on sale ${eventWhen(sales.opensAt, store.timeZone)}.` : ''}
+    </p>
+  )
+
+  if (extras.design === 'for-cool-kids') {
+    const start = new Date(event.starts_at)
+    const capacity = tiers.length ? tiers.reduce((s, t) => s + t.capacity, 0) : null
+    return (
+      <Layout>
+        {jsonLdScript}
+        <ForCoolKids
+          title={event.title}
+          day={start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: store.timeZone })}
+          time={start.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: store.timeZone })}
+          until={until}
+          place={event.venue || event.address}
+          address={event.venue ? event.address : ''}
+          description={event.description}
+          capacity={capacity}
+          price={prices.length ? priceLabel(fromMinor(Math.min(...prices), event.currency), event.currency) : null}
+          subscriberPrice={offer && prices.length ? priceLabel(offer.price, event.currency) : null}
+          subscriberTickets={offer?.tickets ?? 0}
+          status={status}
+          canBuy={sales.open && !soldOut && tiers.length > 0}
+          instagram={extras.instagram ?? null}
+        >
+          {tickets}
+        </ForCoolKids>
+      </Layout>
+    )
+  }
+
   return (
     <Layout>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <PerspectiveTunnelHero
         images={LAUNCH_SCENES}
-        backdrop={event.image_url ?? LAUNCH_BACKDROP}
+        backdrop={image ?? LAUNCH_BACKDROP}
         eyebrow={[when, event.venue].filter(Boolean).join(' · ')}
         title={event.title}
         subtitle={status}
@@ -83,19 +133,7 @@ export default async function EventPage({ params }: { params: { slug: string } }
           <p className="text-center font-mono text-xs uppercase tracking-[0.3em] text-final-ember">{event.status === 'cancelled' ? 'Cancelled' : 'Access'}</p>
           <h2 id="tickets-heading" className="display mt-2 text-center text-4xl uppercase md:text-6xl">Tickets</h2>
           <div className="mt-12">
-            {sales.open && tiers.length > 0 ? (
-              <TicketPicker
-                slug={event.slug}
-                maxPerOrder={event.max_per_order}
-                tiers={tiers.map((t) => ({ id: t.id, name: t.name, description: t.description, price: fromMinor(toMinor(t.price, event.currency), event.currency), free: free[t.id] ?? 0 }))}
-                terms={event.terms || DEFAULT_TICKET_TERMS}
-              />
-            ) : (
-              <p className="text-center text-final-muted">
-                {closedMessage(sales) ?? 'Tickets aren’t on sale yet.'}
-                {!sales.open && sales.reason === 'not_yet' && sales.opensAt ? ` They go on sale ${eventWhen(sales.opensAt, store.timeZone)}.` : ''}
-              </p>
-            )}
+            {tickets}
           </div>
         </div>
       </section>

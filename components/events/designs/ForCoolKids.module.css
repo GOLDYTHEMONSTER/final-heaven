@@ -1,0 +1,361 @@
+/* FOR COOL KIDS (28 Dec 2026, Kaduna): the page in the poster's own language.
+   Photocopied paper, black toner, hot pink halftone type, a pixel asterisk
+   in acid green, a barcode for a date. */
+
+.page {
+  --paper: 243 241 235;
+  --ink: 11 11 11;
+  --pink: 255 26 156;
+  --green: 28 232 92;
+  --cyan: 70 240 255;
+  --yellow: 246 242 104;
+  /* The ticket picker's accent (Tailwind final-ember) turns pink on this page. */
+  --ember: var(--pink);
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(var(--paper));
+  /* Photocopier grain. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: rgb(var(--ink));
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  position: relative;
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: 5.5rem 1rem 3.5rem;
+  display: grid;
+  gap: 2.5rem;
+}
+@media (min-width: 900px) {
+  .hero {
+    padding: 7rem 2rem 5rem;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 3.5rem;
+  }
+}
+
+.poster {
+  position: relative;
+  margin: 0;
+  justify-self: center;
+  width: 100%;
+  max-width: 34rem;
+  transform: rotate(-1.2deg);
+  box-shadow: 0 1px 0 rgb(var(--ink) / 0.08), 0 24px 48px -24px rgb(var(--ink) / 0.45);
+}
+.poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+/* A strip of tape holding it to the wall. */
+.poster::before {
+  content: '';
+  position: absolute;
+  top: -0.9rem;
+  left: 50%;
+  width: 7.5rem;
+  height: 1.8rem;
+  transform: translateX(-50%) rotate(2deg);
+  background: rgb(var(--paper) / 0.72);
+  box-shadow: 0 1px 2px rgb(var(--ink) / 0.15);
+  z-index: 1;
+}
+
+.stub {
+  position: relative;
+  min-width: 0;
+}
+
+.barcode {
+  display: block;
+  width: 100%;
+  height: 4.5rem;
+}
+.date {
+  margin-top: 0.6rem;
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-weight: 700;
+  font-size: clamp(1.05rem, 3.6vw, 1.6rem);
+  letter-spacing: 0.62em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---------- Halftone type ---------- */
+
+.halftone {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  font-family: var(--fck-display), 'Arial Black', sans-serif;
+  font-weight: 400;
+  line-height: 0.82;
+  text-transform: uppercase;
+  color: rgb(var(--pink));
+}
+/* Each line carries its words in data-t; the two dot layers are drawn from it,
+   so the text is in the page once. */
+.halftone > span[data-t] {
+  position: relative;
+  display: block;
+}
+.halftone > span[data-t]::before,
+.halftone > span[data-t]::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* Black toner dots under the pink, offset like a bad registration. */
+.halftone > span[data-t]::before {
+  transform: translate(0.045em, 0.055em);
+  background-image: radial-gradient(circle, rgb(var(--ink)) 0 38%, transparent 42%);
+  background-size: 5px 5px;
+}
+/* Pink dots bleeding past the solid letters. */
+.halftone > span[data-t]::after {
+  transform: translate(-0.02em, -0.025em);
+  background-image: radial-gradient(circle, rgb(var(--pink)) 0 34%, transparent 38%);
+  background-size: 4px 4px;
+}
+
+.title {
+  margin-top: 1.75rem;
+  font-size: clamp(3.6rem, 13vw, 7.25rem);
+}
+
+.star {
+  position: absolute;
+  right: -0.25rem;
+  top: 6.5rem;
+  width: clamp(5.5rem, 22vw, 9.5rem);
+  height: auto;
+  pointer-events: none;
+}
+@media (min-width: 900px) {
+  .star {
+    right: -1.5rem;
+    top: 5.5rem;
+  }
+}
+.starCyan,
+.starYellow {
+  animation: glitch 5.5s steps(1, end) infinite;
+}
+.starYellow {
+  animation-delay: -2.7s;
+}
+@keyframes glitch {
+  0%, 86%, 100% { transform: translate(0, 0); }
+  88% { transform: translate(-0.9px, 0.4px); }
+  91% { transform: translate(1.1px, -0.3px); }
+  94% { transform: translate(-0.4px, 0); }
+}
+
+/* ---------- The receipt ---------- */
+
+.receipt {
+  margin-top: 2rem;
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-top: 2px dashed rgb(var(--ink));
+  border-bottom: 2px dashed rgb(var(--ink));
+  padding: 0.85rem 0;
+}
+.receipt > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.22rem 0;
+}
+.receipt dt {
+  flex: none;
+}
+.receipt dd {
+  margin: 0;
+  flex: none;
+  font-weight: 700;
+  text-align: right;
+}
+/* The dotted leader between label and value. */
+.receipt > div::after {
+  content: '';
+  order: 1;
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted rgb(var(--ink) / 0.45);
+  transform: translateY(-0.25rem);
+}
+.receipt dd {
+  order: 2;
+}
+.receipt .pinkRow dd,
+.receipt .pinkRow dt {
+  color: rgb(var(--pink));
+}
+
+.status {
+  margin-top: 1rem;
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0 2rem;
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  box-shadow: 5px 5px 0 rgb(var(--pink));
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.cta:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 rgb(var(--pink));
+}
+.cta:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 rgb(var(--pink));
+}
+.handle {
+  /* Lining figures, so the 0 in f0rcoolkids reads as a zero (Georgia's looks like an o). */
+  font-family: 'Times New Roman', Times, serif;
+  font-variant-numeric: lining-nums;
+  font-size: 1.35rem;
+  color: rgb(var(--pink));
+  text-decoration: none;
+}
+.handle:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---------- Ticker ---------- */
+
+.ticker {
+  position: relative;
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+  transform: rotate(-1.5deg);
+  margin: 0 -2rem;
+  padding: 0.85rem 0;
+  overflow: hidden;
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tickerTrack {
+  display: inline-flex;
+  animation: ticker 38s linear infinite;
+}
+.tickerTrack > span {
+  padding-right: 1.25em;
+}
+.tickerStar {
+  color: rgb(var(--green));
+}
+@keyframes ticker {
+  to { transform: translateX(-50%); }
+}
+
+/* ---------- Tickets ---------- */
+
+.tickets {
+  position: relative;
+  margin-top: 3.5rem;
+  padding: 5rem 1rem 6rem;
+  background: rgb(10 10 11);
+  color: rgb(242 241 238);
+  scroll-margin-top: 3rem;
+}
+@media (min-width: 640px) {
+  .tickets {
+    padding: 6rem 1.5rem 7rem;
+  }
+}
+.ticketsHead {
+  text-align: center;
+  font-size: clamp(3.25rem, 12vw, 6.5rem);
+}
+.ticketsHead > span[data-t]::before {
+  background-image: radial-gradient(circle, rgb(var(--green) / 0.9) 0 34%, transparent 40%);
+}
+.ticketsLede {
+  margin: 1.25rem auto 0;
+  max-width: 34rem;
+  text-align: center;
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(163 163 168);
+}
+
+/* ---------- The night ---------- */
+
+.night {
+  margin: 0 auto;
+  max-width: 64rem;
+  padding: 4.5rem 1rem 5rem;
+  display: grid;
+  gap: 2rem;
+}
+@media (min-width: 768px) {
+  .night {
+    grid-template-columns: 1fr 18rem;
+    padding: 5.5rem 2rem 6rem;
+  }
+}
+.nightLabel {
+  font-family: var(--fck-mono), var(--font-archivo), ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.nightBody {
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tickerTrack,
+  .starCyan,
+  .starYellow {
+    animation: none;
+  }
+  .cta {
+    transition: none;
+  }
+}

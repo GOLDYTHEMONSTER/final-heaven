@@ -56,6 +56,20 @@ Like shop orders (ADR 0001), no ticket exists before a verified payment.
 
 These are the defaults chosen when the feature was built. Change them in `TICKETS` and `ticketDiscount`, in `lib/events/index.ts`.
 
+## Events with their own page
+
+Some events have settings of their own in `lib/events/extras.ts`, keyed by slug. Renaming the slug in Studio drops them, so change both together.
+
+- **`design`:** a page designed for the event instead of the photo tunnel. FOR COOL KIDS (`for-cool-kids`, 28 Dec 2026, Barnawa, Kaduna) has one in `components/events/designs/ForCoolKids.tsx`, built from its poster (`public/events/for-cool-kids/`).
+- **`image`:** the event's image when Studio has none, for link previews, `/events` and schema.org.
+- **`subscriberPrice` and `subscriberTickets`:** what subscribers pay per ticket, and on how many tickets.
+  - **Who counts:** any email on the store's mailing list that hasn't unsubscribed. Someone who isn't on it can join from the ticket form, with the newsletter's consent wording, and the price drops at once.
+  - **How many:** the dearest tickets, up to the limit; the rest are at the full price.
+  - **How often:** once per email per event, counted on paid, uncancelled orders for that event.
+  - **Codes:** the subscriber price replaces early access codes on its event. A code sent with an order on such an event is refused.
+  - The price list is still the tiers. Checkout records the difference as the order's discount, with no promo code.
+  - FOR COOL KIDS: ₦5,000, ₦4,000 for subscribers on up to 2 tickets (owner, 30 Nov 2026).
+
 ## The door
 
 - **Scanning.** The QR code holds `https://www.finalheaven.shop/t/<token>`. Any phone camera opens it; there's no app.

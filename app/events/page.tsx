@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { FiArrowUpRight, FiMapPin } from 'react-icons/fi'
 import { Layout } from '@/components/layout/Layout'
 import { LAUNCH_SCENES } from '@/components/events/scenes'
+import { eventExtras } from '@/lib/events/extras'
 import { eventWhen, priceLabel } from '@/lib/events'
 import { listPublicEvents, type EventCard } from '@/lib/events/store'
 import { fromMinor } from '@/lib/money'
@@ -46,7 +47,7 @@ export default async function EventsPage() {
             {upcoming.map((c, i) => {
               const s = status(c)
               const d = day(c.event.starts_at, timeZone)
-              const image = c.event.image_url ?? LAUNCH_SCENES[i % LAUNCH_SCENES.length].src
+              const image = c.event.image_url ?? eventExtras(c.event.slug).image ?? LAUNCH_SCENES[i % LAUNCH_SCENES.length].src
               return (
                 <li key={c.event.id}>
                   <Link href={`/events/${c.event.slug}`} className="group relative block overflow-hidden rounded-[6px] border border-final-off-white/10 bg-final-gray">

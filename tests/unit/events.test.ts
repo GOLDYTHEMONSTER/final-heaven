@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { quoteTickets, readRef, salesState, showCode, slugify, ticketDiscount, TICKETS, type CodeContext, type TierRow } from '@/lib/events'
+import { quoteTickets, readRef, salesState, showCode, slugify, subscriberDiscount, ticketDiscount, TICKETS, type CodeContext, type SubscriberContext, type TierRow } from '@/lib/events'
+import { subscriberOffer } from '@/lib/events/extras'
 
 const now = new Date('2026-11-10T12:00:00Z')
 const event = {
@@ -61,7 +62,7 @@ describe('the early access discount on tickets', () => {
   it('takes the code’s percent off the two dearest tickets only', () => {
     const q = quoteTickets(event, tiers, free, [{ tierId: 'reg', quantity: 4 }, { tierId: 'vip', quantity: 1 }], { now, code: 'FHABC123', codeContext: code() })
     // 25% of 30,000 + 10,000
-    expect(q.discount).toEqual({ promoCodeId: 'p1', code: 'FHABC123', percent: 25, minor: 1_000_000, tickets: 2 })
+    expect(q.discount).toEqual({ kind: 'code', promoCodeId: 'p1', code: 'FHABC123', percent: 25, minor: 1_000_000, tickets: 2 })
     expect(q.totalMinor).toBe(q.subtotalMinor - 1_000_000)
     expect(q.ok).toBe(true)
   })
@@ -92,6 +93,43 @@ describe('the early access discount on tickets', () => {
   it('never takes an order below the smallest online charge', () => {
     const r = ticketDiscount(code({ percent: 100 }), [50_000], 50_000)
     expect(r).toMatchObject({ minor: 50_000 - TICKETS.minChargeMinor })
+  })
+})
+
+describe('the subscriber price (events with one, lib/events/extras)', () => {
+  const five = [{ id: 'ga', name: 'General', description: '', price: '5000.00', capacity: 200, sort: 0, active: true }]
+  const sub = (status: SubscriberContext['status']): SubscriberContext => ({ priceMinor: 400_000, tickets: 2, status })
+
+  it('FOR COOL KIDS: ₦4,000 for subscribers on up to 2 tickets', () => {
+    expect(subscriberOffer('for-cool-kids')).toEqual({ price: 4000, tickets: 2 })
+    expect(subscriberOffer('groove')).toBeNull()
+  })
+
+  it('takes a subscriber’s tickets down to the price, two at most', () => {
+    const one = quoteTickets(event, five, { ga: 200 }, [{ tierId: 'ga', quantity: 1 }], { now, subscriber: sub('subscribed') })
+    expect(one).toMatchObject({ subtotalMinor: 500_000, totalMinor: 400_000, ok: true, discount: { kind: 'subscriber', minor: 100_000, tickets: 1, promoCodeId: null, code: null } })
+    const four = quoteTickets(event, five, { ga: 200 }, [{ tierId: 'ga', quantity: 4 }], { now, subscriber: sub('subscribed') })
+    expect(four).toMatchObject({ subtotalMinor: 2_000_000, totalMinor: 1_800_000, discount: { tickets: 2, minor: 200_000 } })
+  })
+
+  it('charges full price to anyone not on the list, who has had it already, or hasn’t typed an email', () => {
+    for (const status of ['not_subscribed', 'used', 'no_email'] as const) {
+      const q = quoteTickets(event, five, { ga: 200 }, [{ tierId: 'ga', quantity: 2 }], { now, subscriber: sub(status) })
+      expect(q).toMatchObject({ totalMinor: 1_000_000, discount: null, ok: true, subscriber: { status } })
+    }
+  })
+
+  it('refuses codes on its event, even a subscriber’s own early access code', () => {
+    const q = quoteTickets(event, five, { ga: 200 }, [{ tierId: 'ga', quantity: 1 }], { now, code: 'FHABC123', codeContext: code(), subscriber: sub('subscribed') })
+    expect(q.ok).toBe(false)
+    expect(q.discount).toBeNull()
+    expect(q.codeError).toMatch(/Codes don’t apply to this event. Subscribers pay ₦4,000/)
+  })
+
+  it('takes the dearest tickets, skips any already at or under the price, and never goes below the smallest charge', () => {
+    expect(subscriberDiscount({ priceMinor: 400_000, tickets: 2 }, [300_000, 500_000, 900_000], 1_700_000)).toMatchObject({ minor: 600_000, tickets: 2 })
+    expect(subscriberDiscount({ priceMinor: 400_000, tickets: 2 }, [300_000], 300_000)).toBeNull()
+    expect(subscriberDiscount({ priceMinor: 0, tickets: 2 }, [500_000], 500_000)).toMatchObject({ minor: 500_000 - TICKETS.minChargeMinor })
   })
 })
 
