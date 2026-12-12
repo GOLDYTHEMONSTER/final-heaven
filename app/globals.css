@@ -24,6 +24,17 @@ html {
   text-rendering: optimizeLegibility;
 }
 
+/* iOS Safari zooms the page into any field whose text is under 16px when it's focused (the shop search was 14px).
+   On touch screens every typed field gets at least 16px; larger sizes are kept. !important because
+   Tailwind's text-sm/text-xs classes outrank an element selector. Desktop keeps the designed sizes. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 /* No sideways scroll. `clip` rather than `hidden`: hidden on both html and body
    makes body a scroll container, and then nothing inside can be position: sticky
    (the event page tunnel, the cart summary). Browsers without clip keep hidden. */
