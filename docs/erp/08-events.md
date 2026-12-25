@@ -60,7 +60,7 @@ These are the defaults chosen when the feature was built. Change them in `TICKET
 
 Some events have settings of their own in `lib/events/extras.ts`, keyed by slug. Renaming the slug in Studio drops them, so change both together.
 
-- **`design`:** a page designed for the event instead of the photo tunnel. FOR COOL KIDS (`for-cool-kids`, 28 Dec 2026, Barnawa, Kaduna) has one in `components/events/designs/ForCoolKids.tsx`, built from its poster (`public/events/for-cool-kids/`).
+- **`design`:** a page designed for the event instead of the photo tunnel. FOR COOL KIDS (`for-cool-kids`, 28 Dec 2026, Lucid Lounge, Uptown Mall, Barnawa GRA, Kaduna) has one in `components/events/designs/ForCoolKids.tsx`, built from its poster (`public/events/for-cool-kids/`).
 - **`image`:** the event's image when Studio has none, for link previews, `/events` and schema.org.
 - **`subscriberPrice` and `subscriberTickets`:** what subscribers pay per ticket, and on how many tickets.
   - **Who counts:** any email on the store's mailing list that hasn't unsubscribed. Someone who isn't on it can join from the ticket form, with the newsletter's consent wording, and the price drops at once.

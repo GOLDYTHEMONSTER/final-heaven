@@ -184,9 +184,11 @@
 }
 .receipt dd {
   margin: 0;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   font-weight: 700;
   text-align: right;
+  text-wrap: balance;
 }
 /* The dotted leader between label and value. */
 .receipt > div::after {

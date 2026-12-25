@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const ev = await loadPublicEvent(params.slug).catch(() => null)
   if (!ev) return { title: 'Event not found' }
-  const description = ev.event.description.slice(0, 160) || `${eventWhen(ev.event.starts_at, ev.store.timeZone)}${ev.event.venue ? ` · ${ev.event.venue}` : ''}`
+  const where = [ev.event.venue, ev.event.address].filter(Boolean).join(', ')
+  const description = ev.event.description.slice(0, 160) || [eventWhen(ev.event.starts_at, ev.store.timeZone), where].filter(Boolean).join(' · ')
   const image = ev.event.image_url ?? eventExtras(ev.event.slug).image
   return {
     title: ev.event.title,
@@ -94,7 +95,7 @@ export default async function EventPage({ params }: { params: { slug: string } }
         {jsonLdScript}
         <ForCoolKids
           title={event.title}
-          day={start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: store.timeZone })}
+          day={start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: store.timeZone }).replace(',', '')}
           time={start.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: store.timeZone })}
           until={until}
           place={event.venue || event.address}

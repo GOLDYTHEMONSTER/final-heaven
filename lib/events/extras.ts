@@ -20,7 +20,7 @@ export type EventExtras = {
 }
 
 export const EVENT_EXTRAS: Record<string, EventExtras> = {
-  // 28 Dec 2026, Barnawa, Kaduna. ₦5,000 a ticket, ₦4,000 for subscribers (owner, 30 Nov 2026).
+  // 28 Dec 2026, Lucid Lounge, Uptown Mall, Barnawa GRA, Kaduna. ₦5,000 a ticket, ₦4,000 for subscribers (owner, 30 Nov 2026).
   'for-cool-kids': {
     design: 'for-cool-kids',
     image: '/events/for-cool-kids/poster.jpg',

@@ -93,7 +93,7 @@ function tornEdge(seed: string): string {
 
 export type ForCoolKidsProps = {
   title: string
-  /** "Mon 28 December" */
+  /** "Monday 28 December 2026" */
   day: string
   /** "7:00 pm" */
   time: string
@@ -123,7 +123,7 @@ export function ForCoolKids(p: ForCoolKidsProps) {
           <picture>
             <source type="image/webp" srcSet="/events/for-cool-kids/poster-720.webp 720w, /events/for-cool-kids/poster-1200.webp 1200w" sizes="(min-width: 900px) 34rem, 100vw" />
             <img src="/events/for-cool-kids/poster.jpg" width={1080} height={1350} fetchPriority="high"
-              alt={`${p.title} poster: ${p.day}, Kaduna.${p.instagram ? ` @${p.instagram}` : ''}`} />
+              alt={`${p.title} poster: ${p.day}, ${p.time}, ${[p.place, p.address].filter(Boolean).join(', ')}.${p.instagram ? ` @${p.instagram}` : ''}`} />
           </picture>
         </figure>
 
@@ -136,7 +136,7 @@ export function ForCoolKids(p: ForCoolKidsProps) {
           <dl className={css.receipt}>
             <div><dt>Date</dt><dd>{p.day}</dd></div>
             <div><dt>Time</dt><dd>{p.time}{p.until ? ` – ${p.until}` : ''}</dd></div>
-            <div><dt>Where</dt><dd>{p.place}</dd></div>
+            <div><dt>Where</dt><dd>{[p.place, p.address].filter(Boolean).join(', ')}</dd></div>
             {p.price && <div><dt>Entry</dt><dd>{p.price}</dd></div>}
             {p.subscriberPrice && (
               <div className={css.pinkRow}><dt>Subscribers</dt><dd>{p.subscriberPrice}{p.subscriberTickets > 1 ? ` · up to ${p.subscriberTickets}` : ''}</dd></div>
