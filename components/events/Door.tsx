@@ -1,10 +1,12 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { FiAlertTriangle, FiCheckCircle, FiSlash, FiUser } from 'react-icons/fi'
 import { showCode } from '@/lib/events'
 import type { DoorResult } from '@/lib/events/store'
 
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })
 
 /** Looks a ticket up (or checks it in) through /api/door/check-in, as this phone's door actor. */
@@ -20,6 +22,7 @@ export async function doorCall(ref: string, event: string | null, checkIn: boole
 /** What the door sees for a ticket, big enough to read at arm's length, with the one action it allows. */
 export function DoorResultView({ result, onCheckIn, busy }: { result: DoorResult; onCheckIn?: () => void; busy?: boolean }) {
   const t = result.ticket
+  const h = result.holder
   const tone = {
     valid: 'border-final-off-white/30',
     checked_in: 'border-emerald-400 bg-emerald-400/10',
@@ -43,10 +46,14 @@ export function DoorResultView({ result, onCheckIn, busy }: { result: DoorResult
       <p className="flex items-center gap-3 text-xl font-semibold"><Icon className="h-6 w-6 shrink-0" aria-hidden />{heading}</p>
       {t && (
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div><dt className="text-final-muted">Name</dt><dd className="mt-0.5 text-base font-medium">{t.name}</dd></div>
+          <div className="col-span-2"><dt className="text-final-muted">Ticket holder</dt><dd className="mt-0.5 break-words text-2xl font-semibold leading-tight">{t.name}</dd></div>
           <div><dt className="text-final-muted">Ticket</dt><dd className="mt-0.5 text-base font-medium">{t.type}</dd></div>
-          <div><dt className="text-final-muted">Code</dt><dd className="mt-0.5 font-mono">{showCode(t.code)}</dd></div>
-          <div><dt className="text-final-muted">Event</dt><dd className="mt-0.5">{t.event}</dd></div>
+          <div><dt className="text-final-muted">Code</dt><dd className="mt-0.5 font-mono text-base">{showCode(t.code)}</dd></div>
+          {h?.phone && <div><dt className="text-final-muted">Phone</dt><dd className="mt-0.5 tabular-nums">{h.phone}</dd></div>}
+          {h?.email && <div className="min-w-0"><dt className="text-final-muted">Email</dt><dd className="mt-0.5 truncate" title={h.email}>{h.email}</dd></div>}
+          <div><dt className="text-final-muted">Order</dt><dd className="mt-0.5">{t.orderNumber}{h ? <span className="block text-final-muted">bought {day(h.boughtAt)}</span> : null}</dd></div>
+          {h && h.tickets > 1 && <div><dt className="text-final-muted">On this order</dt><dd className="mt-0.5">{h.tickets} tickets, {h.inside} already in</dd></div>}
+          <div className="col-span-2"><dt className="text-final-muted">Event</dt><dd className="mt-0.5">{t.event}</dd></div>
         </dl>
       )}
       {result.outcome === 'valid' && onCheckIn && (
@@ -79,6 +86,7 @@ export function DoorTicket({ token, initial }: { token: string; initial: DoorRes
 
 /** The door page: type a code when a QR code won't scan. `event` is fixed for door links; staff pick one. */
 export function DoorConsole({ event }: { event: string | null }) {
+  const router = useRouter()
   const [code, setCode] = useState('')
   const [result, setResult] = useState<DoorResult | null>(null)
   const [busy, setBusy] = useState(false)
@@ -90,7 +98,7 @@ export function DoorConsole({ event }: { event: string | null }) {
     try {
       const r = await doorCall(code, event, checkIn)
       setResult(r)
-      if (checkIn && r.outcome === 'checked_in') setCode('')
+      if (checkIn && r.outcome === 'checked_in') { setCode(''); router.refresh() }
     } catch (e) {
       setError((e as Error).message)
       setResult(null)

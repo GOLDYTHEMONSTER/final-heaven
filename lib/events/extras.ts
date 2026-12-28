@@ -17,6 +17,12 @@ export type EventExtras = {
   subscriberPrice?: number
   /** How many tickets a subscriber gets at that price, once per email per event. */
   subscriberTickets?: number
+  /**
+   * The price goes up to this (whole naira) at this instant, online and at the
+   * gate. The first request after it raises the tiers themselves (loadPublicEvent),
+   * so every price check, the checkout and the database agree.
+   */
+  latePrice?: { from: string; price: number }
 }
 
 export const EVENT_EXTRAS: Record<string, EventExtras> = {
@@ -27,13 +33,27 @@ export const EVENT_EXTRAS: Record<string, EventExtras> = {
     instagram: 'f0rcoolkids',
     subscriberPrice: 4000,
     subscriberTickets: 2,
+    // 6:30 pm in Lagos on the day (owner, 28 Dec 2026).
+    latePrice: { from: '2026-12-28T18:30:00+01:00', price: 6000 },
   },
 }
 
 export const eventExtras = (slug: string): EventExtras => EVENT_EXTRAS[slug] ?? {}
 
-/** The subscriber offer on an event, or null when it has none. */
-export function subscriberOffer(slug: string): { price: number; tickets: number } | null {
+/** The late price of an event once it applies, or null: none, or not yet. */
+export function latePriceNow(slug: string, now = new Date()): number | null {
+  const late = eventExtras(slug).latePrice
+  return late && now >= new Date(late.from) ? late.price : null
+}
+
+/** The late price while it's still ahead, so the page can say when it comes. */
+export function latePriceAhead(slug: string, now = new Date()): { from: string; price: number } | null {
+  const late = eventExtras(slug).latePrice
+  return late && now < new Date(late.from) ? late : null
+}
+
+/** The subscriber offer on an event, or null when it has none. It ends with the late price: from then on everybody pays the same. */
+export function subscriberOffer(slug: string, now = new Date()): { price: number; tickets: number } | null {
   const x = eventExtras(slug)
-  return x.subscriberPrice ? { price: x.subscriberPrice, tickets: x.subscriberTickets ?? 2 } : null
+  return x.subscriberPrice ? { price: Math.max(x.subscriberPrice, latePriceNow(slug, now) ?? 0), tickets: x.subscriberTickets ?? 2 } : null
 }

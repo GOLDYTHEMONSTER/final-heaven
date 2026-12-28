@@ -8,7 +8,7 @@ import { LAUNCH_BACKDROP, LAUNCH_SCENES } from '@/components/events/scenes'
 import { PerspectiveTunnelHero } from '@/components/ui/PerspectiveTunnelHero'
 import { DEFAULT_TICKET_TERMS, closedMessage, eventWhen, priceLabel, salesState } from '@/lib/events'
 import { loadPublicEvent } from '@/lib/events/store'
-import { eventExtras, subscriberOffer } from '@/lib/events/extras'
+import { eventExtras, latePriceAhead, latePriceNow, subscriberOffer } from '@/lib/events/extras'
 import { fromMinor, toMinor } from '@/lib/money'
 
 // Seats change by the minute: always rendered fresh.
@@ -33,17 +33,26 @@ export default async function EventPage({ params }: { params: { slug: string } }
   if (!ev) notFound()
   const { event, tiers, free, store } = ev
   const extras = eventExtras(event.slug)
-  const offer = subscriberOffer(event.slug)
   const image = event.image_url ?? extras.image ?? null
   const sales = salesState(event, new Date(), ev.storePaused)
   const site = process.env.SITE_URL || 'https://www.finalheaven.shop'
   const prices = tiers.map((t) => toMinor(t.price, event.currency))
+  // A subscriber price is only worth showing while it's lower than the ticket.
+  const anyOffer = subscriberOffer(event.slug)
+  const offer = anyOffer && prices.some((p) => p > toMinor(anyOffer.price, event.currency)) ? anyOffer : null
+  // A price that goes up on the day: until when, and to what.
+  const ahead = latePriceAhead(event.slug)
+  const until630 = ahead ? new Date(ahead.from).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: store.timeZone }) : null
+  const latePrice = ahead ? priceLabel(ahead.price, event.currency) : null
+  const isLate = latePriceNow(event.slug) !== null
   const soldOut = tiers.length > 0 && tiers.every((t) => (free[t.id] ?? 0) === 0)
   const when = eventWhen(event.starts_at, store.timeZone)
   const until = event.ends_at ? new Date(event.ends_at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: store.timeZone }) : null
   const from = prices.length ? priceLabel(fromMinor(Math.min(...prices), event.currency), event.currency) : null
   const status = event.status === 'cancelled' ? 'This event has been cancelled.'
     : soldOut ? 'Sold out.'
+    : sales.open && from && latePrice ? `Tickets are ${from} until ${until630}. After that, ${latePrice}, online or at the gate.`
+    : sales.open && from && isLate ? `Tickets are ${from}, online or at the gate.`
     : sales.open ? (from ? `Tickets on sale now, from ${from}.` : 'Tickets on sale now.')
     : closedMessage(sales) ?? ''
 
@@ -80,6 +89,7 @@ export default async function EventPage({ params }: { params: { slug: string } }
       tiers={tiers.map((t) => ({ id: t.id, name: t.name, description: t.description, price: fromMinor(toMinor(t.price, event.currency), event.currency), free: free[t.id] ?? 0 }))}
       terms={event.terms || DEFAULT_TICKET_TERMS}
       subscriber={offer}
+      codes={!anyOffer}
     />
   ) : (
     <p className="text-center text-final-muted">
@@ -104,6 +114,7 @@ export default async function EventPage({ params }: { params: { slug: string } }
           price={prices.length ? priceLabel(fromMinor(Math.min(...prices), event.currency), event.currency) : null}
           subscriberPrice={offer && prices.length ? priceLabel(offer.price, event.currency) : null}
           subscriberTickets={offer?.tickets ?? 0}
+          late={latePrice && until630 ? { price: latePrice, from: until630 } : null}
           status={status}
           canBuy={sales.open && !soldOut && tiers.length > 0}
           instagram={extras.instagram ?? null}

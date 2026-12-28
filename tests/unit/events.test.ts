@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { quoteTickets, readRef, salesState, showCode, slugify, subscriberDiscount, ticketDiscount, TICKETS, type CodeContext, type SubscriberContext, type TierRow } from '@/lib/events'
-import { subscriberOffer } from '@/lib/events/extras'
+import { maskEmail, maskPhone, quoteTickets, readRef, salesState, showCode, slugify, subscriberDiscount, ticketDiscount, TICKETS, type CodeContext, type SubscriberContext, type TierRow } from '@/lib/events'
+import { latePriceAhead, latePriceNow, subscriberOffer } from '@/lib/events/extras'
 
 const now = new Date('2026-11-10T12:00:00Z')
 const event = {
@@ -16,6 +16,43 @@ const free = { reg: 50, vip: 2, old: 10 }
 const code = (over: Partial<CodeContext> = {}): CodeContext => ({
   promoCodeId: 'p1', code: 'FHABC123', personal: true, active: true, percent: 25,
   forOtherEmail: false, usedOnTickets: false, expired: false, ...over,
+})
+
+describe('For Cool Kids: ₦4,000 until 6:30 pm in Lagos, then ₦6,000', () => {
+  const before = new Date('2026-12-28T18:29:59+01:00')
+  const after = new Date('2026-12-28T17:30:00Z')
+  const night = { ...event, sales_close_at: null, starts_at: '2026-12-28T18:00:00Z' }
+  const quote = (price: number, now: Date) => {
+    const offer = subscriberOffer('for-cool-kids', now)!
+    const subscriber = { priceMinor: offer.price * 100, tickets: offer.tickets, status: 'subscribed' as const }
+    return quoteTickets(night, [{ ...tiers[0], price }], { reg: 50 }, [{ tierId: 'reg', quantity: 2 }], { now, subscriber })
+  }
+  it('goes up at that second, not before', () => {
+    expect([latePriceNow('for-cool-kids', before), latePriceAhead('for-cool-kids', before)?.price]).toEqual([null, 6000])
+    expect([latePriceNow('for-cool-kids', after), latePriceAhead('for-cool-kids', after)]).toEqual([6000, null])
+    expect(latePriceNow('some-other-event', after)).toBeNull()
+  })
+  it('costs subscribers the same as everybody, before and after', () => {
+    expect(quote(4000, before)).toMatchObject({ ok: true, discount: null, totalMinor: 800_000 })
+    expect(quote(6000, after)).toMatchObject({ ok: true, discount: null, totalMinor: 1_200_000 })
+  })
+  it('stays on sale after the price went up', () => {
+    expect(salesState(night, after).open).toBe(true)
+  })
+})
+
+describe('what the door may see of a buyer', () => {
+  it('masks phone numbers, however they were typed', () => {
+    for (const typed of ['08031234567', '+234 803 123 4567', '2348031234567']) expect(maskPhone(typed)).toBe('0803 ••• 4567')
+    expect(maskPhone('+44 7700 900123')).toBe('••• 0123')
+    expect(maskPhone('123')).toBeNull()
+    expect(maskPhone(null)).toBeNull()
+  })
+  it('masks email addresses', () => {
+    expect(maskEmail('ada.obi@gmail.com')).toBe('ad•••@gmail.com')
+    expect(maskEmail('jo@x.ng')).toBe('j•••@x.ng')
+    expect(maskEmail('not an email')).toBeNull()
+  })
 })
 
 describe('salesState', () => {

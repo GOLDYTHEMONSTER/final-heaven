@@ -70,6 +70,10 @@ Some events have settings of their own in `lib/events/extras.ts`, keyed by slug.
   - The price list is still the tiers. Checkout records the difference as the order's discount, with no promo code.
   - FOR COOL KIDS: ₦5,000, ₦4,000 for subscribers on up to 2 tickets (owner, 30 Nov 2026).
 
+## A price that goes up on the day
+
+`latePrice` in `lib/events/extras.ts` (`{ from, price }`): from that instant the ticket costs more, online and at the gate, and sales stay open. The first request after it raises the tiers in the database (`withLatePrice` in `store.ts`), so the page, the quote, the checkout and the database's own price check agree. Nothing has to run at that minute. A subscriber price ends with it. While it applies, a lower price typed in Studio is raised again on the next request: remove `latePrice` first.
+
 ## The door
 
 - **Scanning.** The QR code holds `https://www.finalheaven.shop/t/<token>`. Any phone camera opens it; there's no app.
@@ -85,6 +89,8 @@ Some events have settings of their own in `lib/events/extras.ts`, keyed by slug.
     - it can be revoked, which stops it on the phone's next scan.
     - The link and its QR code are shown once. Only a SHA-256 of the secret is stored.
     - Opening it leaves an httpOnly cookie on that phone until it expires.
+- **Its own screen** (`components/events/DoorFrame.tsx`). `/door` and a ticket opened on a door phone show check-in only: no shop menu, footer, launch pop-up or links, so an outside team can be given a door link without seeing the shop's back end.
+- **What the door sees of a buyer** (`doorHolder`): the full name, ticket, code, order number, purchase date and how many tickets of that order are already in. Phone and email are masked (`0803 ••• 4567`, `ad•••@gmail.com`), so helpers from outside never get the customer list. If this lookup fails, the check-in still works.
 - **Undo.** A check-in made by mistake can be undone by `events.manage` (`undo_check_in`).
 - **The scanner** (`components/events/Scanner.tsx`).
   - Where it is: a **Scan** button in Studio's top bar, for staff with `events.checkin`; **Scan a ticket** on `/door`; **Scan the next ticket** on a scanned ticket's door view.

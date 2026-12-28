@@ -11,8 +11,9 @@ import { startPayment } from '@/lib/payments/service'
 import { fromMinor, toMinor } from '@/lib/money'
 import { earlyEndsAt, earlyPercent } from '@/lib/early-access'
 import { inviteCredits } from '@/lib/early-access-store'
-import { quoteTickets, salesState, type CodeContext, type EventRow, type SalesState, type SubscriberContext, type TicketLine, type TicketQuote, type TierRow } from './index'
-import { subscriberOffer } from './extras'
+import { maskEmail, maskPhone, quoteTickets, salesState, type CodeContext, type EventRow, type SalesState, type SubscriberContext, type TicketLine, type TicketQuote, type TierRow } from './index'
+import { latePriceNow, subscriberOffer } from './extras'
+import { logger } from '@/lib/log'
 
 export const EVENT_COLUMNS =
   'id, tenant_id, store_id, slug, title, description, venue, address, image_url, starts_at, ends_at, sales_open_at, sales_close_at, sales_paused, max_per_order, terms, status, currency'
@@ -52,11 +53,29 @@ export async function loadPublicEvent(slug: string, db: SupabaseClient = createS
   return {
     store,
     event: event as EventRow,
-    tiers: (tiers.data ?? []) as TierRow[],
+    tiers: await withLatePrice(db, event as EventRow, (tiers.data ?? []) as TierRow[]),
     free: Object.fromEntries(((free.data ?? []) as { ticket_type_id: string; free: number }[]).map((r) => [r.ticket_type_id, Number(r.free)])),
     storePaused: Boolean(shop.data.purchases_paused),
     paymentsOpenOn: shop.data.payments_open_on ?? null,
   }
+}
+
+/**
+ * An event's late price (lib/events/extras), once it's due: raises the tiers in
+ * the database, so the page, the quote and the checkout's own price check all
+ * see the same price. Runs on every load and changes something only once. If it
+ * fails, tickets go on selling at the old price and the next request tries again.
+ */
+async function withLatePrice(db: SupabaseClient, event: EventRow, tiers: TierRow[]): Promise<TierRow[]> {
+  const late = latePriceNow(event.slug)
+  if (late === null || !tiers.some((t) => Number(t.price) < late)) return tiers
+  const { data, error } = await db.from('ticket_types').update({ price: late }).eq('event_id', event.id).eq('active', true).lt('price', late).select('id')
+  if (error) {
+    logger.error('events.late_price_failed', { event: event.slug, message: error.message })
+    return tiers
+  }
+  logger.info('events.late_price', { event: event.slug, price: late, tiers: data?.length ?? 0 })
+  return tiers.map((t) => (Number(t.price) < late ? { ...t, price: late } : t))
 }
 
 export type EventCard = { event: EventRow; fromMinor: number | null; soldOut: boolean; sales: SalesState }
@@ -329,7 +348,23 @@ export type DoorTicket = {
   id: string; code: string; status: 'valid' | 'checked_in' | 'void'; checkedInAt: string | null
   type: string; name: string; orderNumber: string; orderStatus: string; eventId: string; event: string; startsAt: string
 }
-export type DoorResult = { outcome: DoorOutcome; ticket?: DoorTicket }
+/** Who bought the ticket, as far as the door may know: contact details are masked, so helpers from outside never get the customer list. */
+export type DoorHolder = { phone: string | null; email: string | null; boughtAt: string; tickets: number; inside: number }
+export type DoorResult = { outcome: DoorOutcome; ticket?: DoorTicket; holder?: DoorHolder | null }
+
+/** The buyer behind a ticket, masked, and how many of their tickets are already inside. */
+export async function doorHolder(db: SupabaseClient, ticketId: string): Promise<DoorHolder | null> {
+  const { data: t, error } = await db.from('tickets').select('ticket_order_id, ticket_orders(email, phone, created_at)').eq('id', ticketId).maybeSingle()
+  if (error) throw error
+  const order = (t as any)?.ticket_orders
+  if (!t || !order) return null
+  const { data: mates, error: me } = await db.from('tickets').select('status').eq('ticket_order_id', t.ticket_order_id).neq('status', 'void')
+  if (me) throw me
+  return {
+    phone: maskPhone(order.phone), email: maskEmail(order.email), boughtAt: order.created_at,
+    tickets: mates?.length ?? 0, inside: (mates ?? []).filter((m) => m.status === 'checked_in').length,
+  }
+}
 
 /** Looks a ticket up at the door, or checks it in, as door staff or through a door link (public.door_ticket). */
 export async function doorTicket(db: SupabaseClient, ref: string, { event = null, door = null, checkIn = false }: { event?: string | null; door?: string | null; checkIn?: boolean } = {}): Promise<DoorResult> {

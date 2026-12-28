@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FiCamera, FiX } from 'react-icons/fi'
 import { readRef } from '@/lib/events'
@@ -174,9 +175,12 @@ function Scanner({ event, onClose }: { event: string | null; onClose: () => void
  * scanned QR codes carry their own ticket, so staff can scan any of theirs.
  */
 export function ScanButton({ event = null, label = 'Scan', className = '' }: { event?: string | null; label?: string; className?: string }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
+  // The page behind shows how many are inside, so it's read again after scanning.
+  const close = useCallback(() => { setOpen(false); router.refresh() }, [router])
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
@@ -184,7 +188,7 @@ export function ScanButton({ event = null, label = 'Scan', className = '' }: { e
         <span>{label}</span>
       </button>
       {/* In a portal: a header with backdrop blur would otherwise trap a fixed overlay inside itself. */}
-      {open && mounted && createPortal(<Scanner event={event} onClose={() => setOpen(false)} />, document.body)}
+      {open && mounted && createPortal(<Scanner event={event} onClose={close} />, document.body)}
     </>
   )
 }

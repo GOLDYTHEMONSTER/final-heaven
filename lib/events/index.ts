@@ -295,6 +295,20 @@ export const ticketUrl = (site: string, token: string) => `${site.replace(/\/$/,
 /** All of an order's tickets, linked from the ticket email. */
 export const ticketsUrl = (site: string, accessToken: string) => `${site.replace(/\/$/, '')}/tickets/${accessToken}`
 
+/** A phone number the door may see: enough to ask "what are the last digits?", not enough to call. "+2348031234567" -> "0803 ••• 4567" */
+export function maskPhone(value: string | null | undefined): string | null {
+  const digits = (value ?? '').replace(/\D/g, '')
+  if (digits.length < 7) return null
+  const national = digits.replace(/^(?:234|0)(?=[789]\d{9}$)/, '')
+  return national.length === 10 && national !== digits ? `0${national.slice(0, 3)} ••• ${national.slice(-4)}` : `••• ${digits.slice(-4)}`
+}
+
+/** An email address the door may see: "ada.obi@gmail.com" -> "ad•••@gmail.com". */
+export function maskEmail(value: string | null | undefined): string | null {
+  const m = (value ?? '').trim().match(/^([^@\s]+)@([^@\s]+)$/)
+  return m ? `${m[1].slice(0, m[1].length > 3 ? 2 : 1)}•••@${m[2]}` : null
+}
+
 /** A slug from a title: "Final Heaven Launch Night" -> "final-heaven-launch-night". */
 export function slugify(title: string): string {
   return title.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')

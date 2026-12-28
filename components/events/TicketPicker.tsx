@@ -23,10 +23,12 @@ const bar = 'flex h-12 w-full items-center rounded-[4px] bg-white font-mono font
  * On an event with a subscriber price (lib/events/extras) there's no code box:
  * the email decides, and someone not on the list can join from here.
  */
-export function TicketPicker({ slug, tiers, maxPerOrder, terms, subscriber = null }: {
+export function TicketPicker({ slug, tiers, maxPerOrder, terms, subscriber = null, codes = true }: {
   slug: string; tiers: Tier[]; maxPerOrder: number; terms: string
   /** The event's subscriber price, whole naira, and on how many tickets. */
   subscriber?: { price: number; tickets: number } | null
+  /** False on events that take no codes: hides the code box. */
+  codes?: boolean
 }) {
   const [qty, setQty] = useState<Record<string, number>>({})
   const [name, setName] = useState('')
@@ -180,7 +182,7 @@ export function TicketPicker({ slug, tiers, maxPerOrder, terms, subscriber = nul
             {subscriber ? (
               <SubscriberNote quote={quote} subscriber={subscriber} emailReady={Boolean(emailToCheck)}
                 consent={joinConsent} onConsent={setJoinConsent} onJoin={join} joining={joining} error={joinError} />
-            ) : hasCode ? (
+            ) : !codes ? null : hasCode ? (
               <label className="block text-sm text-final-muted">Waitlist code
                 <input autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={30} placeholder="FH…" className={`${field} mt-1 font-mono uppercase`} />
               </label>

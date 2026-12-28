@@ -104,6 +104,8 @@ export type ForCoolKidsProps = {
   price: string | null
   subscriberPrice: string | null
   subscriberTickets: number
+  /** The price from a certain time on the day ("6:30 pm"), while that's still ahead. */
+  late: { price: string; from: string } | null
   status: string
   canBuy: boolean
   instagram: string | null
@@ -112,7 +114,7 @@ export type ForCoolKidsProps = {
 }
 
 export function ForCoolKids(p: ForCoolKidsProps) {
-  const ticker = ['For cool kids', 'Kaduna', '28.12', p.price ? `${p.price} entry` : null, p.subscriberPrice ? `${p.subscriberPrice} subs` : null]
+  const ticker = ['For cool kids', 'Kaduna', '28.12', p.price ? `${p.price} ${p.late ? `until ${p.late.from}` : 'entry'}` : null, p.late ? `then ${p.late.price}` : null, p.subscriberPrice ? `${p.subscriberPrice} subs` : null]
     .filter(Boolean) as string[]
   const run = (key: string) => ticker.flatMap((t, i) => [<span key={`${key}${i}`}>{t}</span>, <span key={`${key}s${i}`} className={css.tickerStar}>✱</span>])
 
@@ -137,7 +139,8 @@ export function ForCoolKids(p: ForCoolKidsProps) {
             <div><dt>Date</dt><dd>{p.day}</dd></div>
             <div><dt>Time</dt><dd>{p.time}{p.until ? ` – ${p.until}` : ''}</dd></div>
             <div><dt>Where</dt><dd>{[p.place, p.address].filter(Boolean).join(', ')}</dd></div>
-            {p.price && <div><dt>Entry</dt><dd>{p.price}</dd></div>}
+            {p.price && <div><dt>Entry</dt><dd>{p.price}{p.late ? ` until ${p.late.from}` : ''}</dd></div>}
+            {p.late && <div><dt>After {p.late.from}</dt><dd>{p.late.price}</dd></div>}
             {p.subscriberPrice && (
               <div className={css.pinkRow}><dt>Subscribers</dt><dd>{p.subscriberPrice}{p.subscriberTickets > 1 ? ` · up to ${p.subscriberTickets}` : ''}</dd></div>
             )}

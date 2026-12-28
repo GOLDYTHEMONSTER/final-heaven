@@ -4,7 +4,8 @@ import 'server-only'
 import { cookies } from 'next/headers'
 import { getStaffContext, type StaffContext } from '@/lib/auth'
 import { createSupabaseServiceClient } from '@/lib/supabase/admin'
-import { DOOR_COOKIE, doorTicket, liveDoorLink, type DoorLink, type DoorResult } from './store'
+import { logger } from '@/lib/log'
+import { DOOR_COOKIE, doorHolder, doorTicket, liveDoorLink, type DoorLink, type DoorResult } from './store'
 
 export type DoorActor =
   | { kind: 'staff'; staff: StaffContext }
@@ -19,8 +20,11 @@ export async function doorActor(): Promise<DoorActor | null> {
 }
 
 /** Looks up or checks in a ticket as this actor. Staff see only their own tenant's tickets (public.door_ticket). */
-export function doorAs(actor: DoorActor, ref: string, opts: { event?: string | null; checkIn?: boolean } = {}): Promise<DoorResult> {
-  return actor.kind === 'link'
-    ? doorTicket(createSupabaseServiceClient(), ref, { ...opts, door: actor.link.id })
-    : doorTicket(actor.staff.supabase, ref, opts)
+export async function doorAs(actor: DoorActor, ref: string, opts: { event?: string | null; checkIn?: boolean } = {}): Promise<DoorResult> {
+  const result = actor.kind === 'link'
+    ? await doorTicket(createSupabaseServiceClient(), ref, { ...opts, door: actor.link.id })
+    : await doorTicket(actor.staff.supabase, ref, opts)
+  // The ticket was already refused or accepted above; a problem loading the buyer never holds up the door.
+  if (result.ticket) result.holder = await doorHolder(createSupabaseServiceClient(), result.ticket.id).catch((e) => { logger.warn('door.holder_failed', { message: (e as Error).message }); return null })
+  return result
 }
